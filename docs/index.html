@@ -205,28 +205,199 @@
       color: var(--color-accent-cyan, var(--accent, #06b6d4));
     }
   </style>
-  <script src="https://docs.hubbardlabs.com/assets/hubbardlabs-chrome.js" defer></script>
+<style id="hl-header-style">
+  .hl-hdr {
+    position: sticky;
+    top: 0;
+    z-index: 9999;
+    border-bottom: 1px solid #262626;
+    background: rgba(10, 10, 10, 0.88);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+  .hl-hdr *, .hl-hdr *::before, .hl-hdr *::after,
+  .hl-crumbbar *, .hl-crumbbar *::before, .hl-crumbbar *::after,
+  .hl-ft *, .hl-ft *::before, .hl-ft *::after {
+    box-sizing: border-box;
+  }
+  .hl-hdr a, .hl-crumbbar a, .hl-ft a { color: inherit; text-decoration: none; }
+  .hl-wrap {
+    width: 100%;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 clamp(16px, 4vw, 48px);
+  }
+  .hl-row {
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .hl-brand { display: inline-flex; align-items: center; gap: 12px; }
+  .hl-mark {
+    width: 32px;
+    height: 32px;
+    background: #ffffff;
+    color: #0a0a0a;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: -0.04em;
+    flex: none;
+    transition: background-color 0.2s;
+  }
+  .hl-brand:hover .hl-mark { background: #60a5fa; }
+  .hl-meta { display: flex; flex-direction: column; line-height: 1.2; }
+  .hl-name { font-weight: 800; font-size: 13px; letter-spacing: -0.02em; color: #ffffff; }
+  .hl-sub {
+    font: 10px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #9ca3af;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .hl-desk { display: flex; align-items: center; gap: 4px; }
+  .hl-nl {
+    font: 500 12.5px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #9ca3af;
+    padding: 8px 11px;
+    letter-spacing: 0.02em;
+    transition: color 0.2s;
+    white-space: nowrap;
+  }
+  .hl-nl:hover { color: #ffffff; }
+  .hl-mobile { display: none; position: relative; }
+  .hl-mobile summary {
+    list-style: none;
+    cursor: pointer;
+    font: 500 12px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #ffffff;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 8px 10px;
+    border: 1px solid #262626;
+  }
+  .hl-mobile summary::-webkit-details-marker { display: none; }
+  .hl-mpanel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 210px;
+    background: #0a0a0a;
+    border: 1px solid #262626;
+    padding: 8px;
+    display: grid;
+    gap: 2px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    z-index: 10000;
+  }
+  .hl-mpanel a {
+    display: block;
+    padding: 9px 10px;
+    font: 500 12.5px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #9ca3af;
+  }
+  .hl-mpanel a:hover { color: #ffffff; background: #121212; }
+  .hl-crumbbar {
+    background: #121212;
+    border-bottom: 1px solid #262626;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .hl-crumbrow {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 12px;
+    color: #9ca3af;
+  }
+  .hl-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hl-crumbs a:hover { color: #ffffff; }
+  .hl-sep { color: #52525b; }
+  .hl-curr { color: #ffffff; font-weight: 600; }
+  .hl-actions { display: flex; align-items: center; gap: 14px; }
+  .hl-actions a:hover { color: #60a5fa; }
+  .hl-ft {
+    background: #0a0a0a;
+    border-top: 1px solid #262626;
+    color: #9ca3af;
+    font: 12px/1.6 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin-top: 64px;
+  }
+  .hl-ft-row {
+    padding-top: 24px;
+    padding-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .hl-ft strong { color: #ffffff; font-weight: 600; }
+  .hl-ft-links { display: flex; gap: 18px; flex-wrap: wrap; }
+  .hl-ft-links a:hover { color: #60a5fa; }
+  @media (max-width: 820px) {
+    .hl-desk { display: none; }
+    .hl-mobile { display: block; }
+  }
+</style>
 </head>
 <body class="tech-grid-bg min-h-screen flex flex-col">
 
   <!-- Header Navigation -->
-  <header class="sticky top-0 z-50 border-b border-white/10 bg-dark-950/80 backdrop-blur-md px-6 py-4">
-    <div class="max-w-7xl mx-auto flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <a href="https://hubbardlabs.com/" class="text-xs font-mono text-slate-400 hover:text-white transition">
-          &larr; hubbardlabs.com
-        </a>
-        <span class="text-slate-600">/</span>
-        <span class="font-mono font-bold text-white tracking-wide">timesfm-rs</span>
-      </div>
-      <div class="flex items-center gap-4">
-        <a href="https://github.com/bhubbard/timesfm-rs" target="_blank" rel="noopener" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-mono hover:bg-white/10 hover:border-white/20 transition">
-          <span>GitHub</span>
-          <span class="text-slate-400">&rarr;</span>
-        </a>
-      </div>
+  <header class="hl-hdr">
+  <div class="hl-wrap hl-row">
+    <a href="https://hubbardlabs.com/" class="hl-brand">
+      <span class="hl-mark" aria-hidden="true">HL</span>
+      <span class="hl-meta">
+        <span class="hl-name">HUBBARD LABS</span>
+        <span class="hl-sub">Docs &amp; Demos</span>
+      </span>
+    </a>
+    <nav class="hl-desk" aria-label="Hubbard Labs">
+      <a href="https://hubbardlabs.com/" class="hl-nl">Home</a>
+      <a href="https://hubbardlabs.com/projects/" class="hl-nl">Projects</a>
+      <a href="https://hubbardlabs.com/topics/" class="hl-nl">Topics</a>
+      <a href="https://docs.hubbardlabs.com/" class="hl-nl">Docs</a>
+      <a href="https://github.com/bhubbard/timesfm-rs" class="hl-nl" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+    <details class="hl-mobile">
+      <summary>Menu</summary>
+      <nav class="hl-mpanel" aria-label="Mobile">
+        <a href="https://hubbardlabs.com/">Home</a>
+        <a href="https://hubbardlabs.com/projects/">Projects</a>
+        <a href="https://hubbardlabs.com/topics/">Topics</a>
+        <a href="https://docs.hubbardlabs.com/">Docs &amp; Demos</a>
+        <a href="https://github.com/bhubbard/timesfm-rs" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<div class="hl-crumbbar">
+  <div class="hl-wrap hl-crumbrow">
+    <nav class="hl-crumbs" aria-label="Breadcrumb">
+      <a href="https://hubbardlabs.com/">Hubbard Labs</a>
+      <span class="hl-sep">/</span>
+      <a href="https://hubbardlabs.com/projects/">Projects</a>
+      <span class="hl-sep">/</span>
+      <a href="https://hubbardlabs.com/projects/timesfm-rs/">timesfm-rs</a>
+      <span class="hl-sep">/</span>
+      <span class="hl-curr">Docs</span>
+    </nav>
+    <div class="hl-actions">
+      <a href="https://hubbardlabs.com/projects/timesfm-rs/">Project Page</a>
+      <a href="https://github.com/bhubbard/timesfm-rs" target="_blank" rel="noopener">Source ↗</a>
     </div>
-  </header>
+  </div>
+</div>
 
   <!-- Hero Section -->
       <section class="hero bh-minimal-hero" id="overview">
@@ -373,16 +544,18 @@
   </section>
 
   <!-- Footer -->
-  <footer class="mt-auto border-t border-white/10 bg-dark-950 px-6 py-8 text-center text-xs font-mono text-slate-500">
-    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div>
-        Built by <a href="https://brandonhubbard.com" class="text-slate-300 hover:text-white">Brandon Hubbard</a> • <a href="https://hubbardlabs.com/" class="text-slate-300 hover:text-white">hubbardlabs.com</a>
-      </div>
-      <div>
-        Code as Craft. Radical Ownership. MIT License.
-      </div>
-    </div>
-  </footer>
+  <footer class="hl-ft">
+  <div class="hl-wrap hl-ft-row">
+    <span><strong>HUBBARD LABS</strong> · © 2026 Brandon Hubbard · Los Angeles, CA</span>
+    <nav class="hl-ft-links" aria-label="Footer">
+      <a href="https://hubbardlabs.com/">Home</a>
+      <a href="https://hubbardlabs.com/projects/">Projects</a>
+      <a href="https://docs.hubbardlabs.com/">Docs</a>
+      <a href="https://github.com/bhubbard" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://brandonhubbard.com/" target="_blank" rel="noopener">brandonhubbard.com</a>
+    </nav>
+  </div>
+</footer>
 
 </body>
 </html>

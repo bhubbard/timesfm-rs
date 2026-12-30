@@ -57,7 +57,9 @@ fn test_timesfm25_forward_and_decode_shapes() -> timesfm::Result<()> {
 fn test_timesfm25_forecaster_univariate_and_multivariate() -> timesfm::Result<()> {
     let forecaster = create_v25_forecaster()?;
     let ctx1: Vec<f32> = (0..20).map(|i| (i as f32) * 1.5 + 10.0).collect();
-    let ctx2: Vec<f32> = (0..20).map(|i| (i as f32 * 0.2).sin() * 5.0 + 20.0).collect();
+    let ctx2: Vec<f32> = (0..20)
+        .map(|i| (i as f32 * 0.2).sin() * 5.0 + 20.0)
+        .collect();
 
     let options = ForecastOptions {
         return_quantiles: true,
@@ -234,7 +236,9 @@ fn test_csv_read_write_and_missing_values() -> timesfm::Result<()> {
 #[test]
 fn test_conformal_quantile_calibration() -> timesfm::Result<()> {
     // Suppose uncalibrated intervals [95, 105] only cover 40% of actuals because actuals range [88, 112]
-    let actual = vec![100.0f32, 102.0, 96.0, 110.0, 89.0, 112.0, 91.0, 108.0, 99.0, 107.0];
+    let actual = vec![
+        100.0f32, 102.0, 96.0, 110.0, 89.0, 112.0, 91.0, 108.0, 99.0, 107.0,
+    ];
     let lower = vec![95.0f32; 10];
     let upper = vec![105.0f32; 10];
 
@@ -406,11 +410,8 @@ fn test_ensemble_forecaster_and_inverse_mae_fitting() -> timesfm::Result<()> {
         expanding_window: false,
     };
 
-    let ensemble = EnsembleForecaster::fit_inverse_mae_weights(
-        vec![naive, drift],
-        &linear_series,
-        &bt_cfg,
-    )?;
+    let ensemble =
+        EnsembleForecaster::fit_inverse_mae_weights(vec![naive, drift], &linear_series, &bt_cfg)?;
 
     assert_eq!(ensemble.weights.len(), 2);
     assert!((ensemble.weights[0] + ensemble.weights[1] - 1.0).abs() < 1e-5);

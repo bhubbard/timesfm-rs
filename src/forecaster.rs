@@ -53,10 +53,7 @@ impl TimesFMForecaster {
     }
 
     /// Loads a pretrained model from a local path or downloads from Hugging Face Hub.
-    pub async fn from_pretrained(
-        repo_id_or_path: &str,
-        device: Device,
-    ) -> Result<Self> {
+    pub async fn from_pretrained(repo_id_or_path: &str, device: Device) -> Result<Self> {
         let (config_path, weights_path) = if Path::new(repo_id_or_path).exists() {
             let p = Path::new(repo_id_or_path);
             if p.is_dir() {
@@ -69,8 +66,8 @@ impl TimesFMForecaster {
             }
         } else {
             // Download from Hugging Face Hub
-            let api = hf_hub::api::tokio::Api::new()
-                .map_err(|e| TimesfmError::HfHub(e.to_string()))?;
+            let api =
+                hf_hub::api::tokio::Api::new().map_err(|e| TimesfmError::HfHub(e.to_string()))?;
             let repo = api.model(repo_id_or_path.to_string());
             let cfg = repo
                 .get("config.json")
@@ -86,9 +83,8 @@ impl TimesFMForecaster {
         let config_str = std::fs::read_to_string(&config_path)?;
         let config: TimesFM3Config = serde_json::from_str(&config_str)?;
 
-        let vb = unsafe {
-            VarBuilder::from_mmaped_safetensors(&[weights_path], DType::F32, &device)?
-        };
+        let vb =
+            unsafe { VarBuilder::from_mmaped_safetensors(&[weights_path], DType::F32, &device)? };
 
         let model = TimesFM3Model::new(config, vb)?;
         Ok(Self { model, device })
@@ -115,7 +111,9 @@ impl TimesFMForecaster {
     ) -> Result<ForecastOutput> {
         let num_variates = contexts.len();
         if num_variates == 0 {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
 
         let context_len = contexts[0].len();
@@ -132,48 +130,36 @@ impl TimesFMForecaster {
         for ctx in contexts {
             if ctx.len() != context_len {
                 return Err(TimesfmError::Shape(
-                    "All variates in multivariate target must have equal context length".to_string(),
+                    "All variates in multivariate target must have equal context length"
+                        .to_string(),
                 ));
             }
         }
 
         // Interpolate NaNs
-        let cleaned_contexts: Vec<Vec<f32>> = contexts.iter().map(|s| linear_interpolation(s)).collect();
+        let cleaned_contexts: Vec<Vec<f32>> =
+            contexts.iter().map(|s| linear_interpolation(s)).collect();
 
         // Check non-negativity for make_positive
         let is_non_negative = if options.make_positive {
-            contexts.iter().all(|c| c.iter().all(|&v| v >= 0.0 || !v.is_finite()))
+            contexts
+                .iter()
+                .all(|c| c.iter().all(|&v| v >= 0.0 || !v.is_finite()))
         } else {
             false
         };
 
-        // Z-norm stats
-        let mut z_stats = Vec::with_capacity(num_variates);
-        let mut normalized_contexts = Vec::with_capacity(num_variates);
-        for c in &cleaned_contexts {
-            if options.use_znorm {
-                let mean: f32 = c.iter().sum::<f32>() / (c.len() as f32);
-                let var: f32 = c.iter().map(|&v| (v - mean).powi(2)).sum::<f32>() / (c.len() as f32);
-                let std = var.sqrt().max(1e-6);
-                let norm: Vec<f32> = c.iter().map(|&v| (v - mean) / std).collect();
-                z_stats.push((mean, std));
-                normalized_contexts.push(norm);
-            } else {
-                z_stats.push((0.0, 1.0));
-                normalized_contexts.push(c.clone());
-            }
-        }
+        // Z-norm stats (computed in f64 to preserve small signals on large offsets)
+        let (normalized_contexts, z_stats) =
+            z_normalize_contexts(&cleaned_contexts, options.use_znorm);
 
         // Flatten into Tensor: (1, num_variates, context_len)
         let mut flat_data = Vec::with_capacity(num_variates * context_len);
         for c in &normalized_contexts {
             flat_data.extend_from_slice(c);
         }
-        let target_tensor = Tensor::from_vec(
-            flat_data,
-            (1, num_variates, context_len),
-            &self.device,
-        )?;
+        let target_tensor =
+            Tensor::from_vec(flat_data, (1, num_variates, context_len), &self.device)?;
 
         // Past-only covariates tensor
         let po_tensor = match past_only_covariates {
@@ -192,7 +178,11 @@ impl TimesFMForecaster {
                     let cleaned = linear_interpolation(c);
                     po_flat.extend_from_slice(&cleaned);
                 }
-                Some(Tensor::from_vec(po_flat, (1, num_po, context_len), &self.device)?)
+                Some(Tensor::from_vec(
+                    po_flat,
+                    (1, num_po, context_len),
+                    &self.device,
+                )?)
             }
             _ => None,
         };
@@ -215,7 +205,11 @@ impl TimesFMForecaster {
                     let cleaned = linear_interpolation(c);
                     pf_flat.extend_from_slice(&cleaned);
                 }
-                Some(Tensor::from_vec(pf_flat, (1, num_pf, total_len), &self.device)?)
+                Some(Tensor::from_vec(
+                    pf_flat,
+                    (1, num_pf, total_len),
+                    &self.device,
+                )?)
             }
             _ => None,
         };
@@ -250,7 +244,10 @@ impl TimesFMForecaster {
                     .rev()
                     .map(|q| neg_logits_flipped.narrow(candle_core::D::Minus1, q, 1))
                     .collect::<candle_core::Result<Vec<_>>>()?;
-                Tensor::cat(&rev_slices.iter().collect::<Vec<_>>(), candle_core::D::Minus1)?
+                Tensor::cat(
+                    &rev_slices.iter().collect::<Vec<_>>(),
+                    candle_core::D::Minus1,
+                )?
             } else {
                 neg_logits_flipped
             };
@@ -283,9 +280,9 @@ impl TimesFMForecaster {
                 for q in 0..num_quantiles {
                     let idx = v * (horizon * num_quantiles) + h * num_quantiles + q;
                     let mut val = logits_vec[idx];
-                    // Invert z-norm
+                    // Invert z-norm in f64
                     if options.use_znorm {
-                        val = val * std + mean;
+                        val = ((val as f64) * std + mean) as f32;
                     }
                     // Non-negativity clamp
                     if is_non_negative && val < 0.0 {
@@ -359,8 +356,8 @@ impl TimesFM2p5Forecaster {
                 )
             }
         } else {
-            let api = hf_hub::api::tokio::Api::new()
-                .map_err(|e| TimesfmError::HfHub(e.to_string()))?;
+            let api =
+                hf_hub::api::tokio::Api::new().map_err(|e| TimesfmError::HfHub(e.to_string()))?;
             let repo = api.model(repo_id_or_path.to_string());
             let cfg = repo
                 .get("config.json")
@@ -376,9 +373,8 @@ impl TimesFM2p5Forecaster {
         let config_str = std::fs::read_to_string(&config_path)?;
         let config: TimesFM2p5Config = serde_json::from_str(&config_str)?;
 
-        let vb = unsafe {
-            VarBuilder::from_mmaped_safetensors(&[weights_path], DType::F32, &device)?
-        };
+        let vb =
+            unsafe { VarBuilder::from_mmaped_safetensors(&[weights_path], DType::F32, &device)? };
 
         let model = TimesFM2p5Model::new(config, vb)?;
         Ok(Self { model, device })
@@ -403,7 +399,9 @@ impl TimesFM2p5Forecaster {
     ) -> Result<ForecastOutput> {
         let num_variates = contexts.len();
         if num_variates == 0 {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
 
         let context_len = contexts[0].len();
@@ -420,7 +418,8 @@ impl TimesFM2p5Forecaster {
         for ctx in contexts {
             if ctx.len() != context_len {
                 return Err(TimesfmError::Shape(
-                    "All variates in multivariate target must have equal context length".to_string(),
+                    "All variates in multivariate target must have equal context length"
+                        .to_string(),
                 ));
             }
         }
@@ -436,32 +435,15 @@ impl TimesFM2p5Forecaster {
             false
         };
 
-        let mut z_stats = Vec::with_capacity(num_variates);
-        let mut normalized_contexts = Vec::with_capacity(num_variates);
-        for c in &cleaned_contexts {
-            if options.use_znorm {
-                let mean: f32 = c.iter().sum::<f32>() / (c.len() as f32);
-                let var: f32 =
-                    c.iter().map(|&v| (v - mean).powi(2)).sum::<f32>() / (c.len() as f32);
-                let std = var.sqrt().max(1e-6);
-                let norm: Vec<f32> = c.iter().map(|&v| (v - mean) / std).collect();
-                z_stats.push((mean, std));
-                normalized_contexts.push(norm);
-            } else {
-                z_stats.push((0.0, 1.0));
-                normalized_contexts.push(c.clone());
-            }
-        }
+        let (normalized_contexts, z_stats) =
+            z_normalize_contexts(&cleaned_contexts, options.use_znorm);
 
         let mut flat_data = Vec::with_capacity(num_variates * context_len);
         for c in &normalized_contexts {
             flat_data.extend_from_slice(c);
         }
-        let target_tensor = Tensor::from_vec(
-            flat_data,
-            (1, num_variates, context_len),
-            &self.device,
-        )?;
+        let target_tensor =
+            Tensor::from_vec(flat_data, (1, num_variates, context_len), &self.device)?;
 
         let mut logits = self.model.decode(&target_tensor, horizon, None)?;
 
@@ -475,7 +457,10 @@ impl TimesFM2p5Forecaster {
                     .rev()
                     .map(|q| neg_logits_flipped.narrow(candle_core::D::Minus1, q, 1))
                     .collect::<candle_core::Result<Vec<_>>>()?;
-                Tensor::cat(&rev_slices.iter().collect::<Vec<_>>(), candle_core::D::Minus1)?
+                Tensor::cat(
+                    &rev_slices.iter().collect::<Vec<_>>(),
+                    candle_core::D::Minus1,
+                )?
             } else {
                 neg_logits_flipped
             };
@@ -507,7 +492,7 @@ impl TimesFM2p5Forecaster {
                     let idx = v * (horizon * num_quantiles) + h * num_quantiles + q;
                     let mut val = logits_vec[idx];
                     if options.use_znorm {
-                        val = val * std + mean;
+                        val = ((val as f64) * std + mean) as f32;
                     }
                     if is_non_negative && val < 0.0 {
                         val = 0.0;
@@ -553,8 +538,7 @@ pub async fn load_auto_forecaster(
             p.parent().unwrap_or(Path::new(".")).join("config.json")
         }
     } else {
-        let api = hf_hub::api::tokio::Api::new()
-            .map_err(|e| TimesfmError::HfHub(e.to_string()))?;
+        let api = hf_hub::api::tokio::Api::new().map_err(|e| TimesfmError::HfHub(e.to_string()))?;
         let repo = api.model(repo_id_or_path.to_string());
         repo.get("config.json")
             .await
@@ -577,3 +561,56 @@ pub async fn load_auto_forecaster(
     }
 }
 
+/// Z-normalizes each context series in `f64` so small signals on large-offset series
+/// (e.g. `1e8 + delta`) are not rounded away before normalization.
+fn z_normalize_contexts(
+    contexts: &[Vec<f32>],
+    use_znorm: bool,
+) -> (Vec<Vec<f32>>, Vec<(f64, f64)>) {
+    let mut z_stats = Vec::with_capacity(contexts.len());
+    let mut normalized = Vec::with_capacity(contexts.len());
+
+    for c in contexts {
+        if use_znorm && !c.is_empty() {
+            let n = c.len() as f64;
+            let mean: f64 = c.iter().map(|&v| v as f64).sum::<f64>() / n;
+            let var: f64 = c
+                .iter()
+                .map(|&v| {
+                    let d = (v as f64) - mean;
+                    d * d
+                })
+                .sum::<f64>()
+                / n;
+            let std = var.sqrt().max(1e-6);
+            let norm: Vec<f32> = c
+                .iter()
+                .map(|&v| (((v as f64) - mean) / std) as f32)
+                .collect();
+            z_stats.push((mean, std));
+            normalized.push(norm);
+        } else {
+            z_stats.push((0.0, 1.0));
+            normalized.push(c.clone());
+        }
+    }
+
+    (normalized, z_stats)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_znorm_f64_preserves_small_signal_on_large_offset() {
+        // At 1e7, f32 ULP is ~1.0; f64 preserves sub-unit variation relative to mean.
+        let series = vec![10_000_000.0_f32, 10_000_001.0, 10_000_002.0, 10_000_003.0];
+        let (norm, stats) = z_normalize_contexts(&[series], true);
+        let (mean, std) = stats[0];
+        assert!((mean - 10_000_001.5).abs() < 1e-6);
+        assert!(std > 1.0);
+        assert!((norm[0][0] + 1.3416408).abs() < 1e-4);
+        assert!((norm[0][3] - 1.3416408).abs() < 1e-4);
+    }
+}

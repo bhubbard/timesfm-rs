@@ -195,7 +195,9 @@ impl MultiHeadAttention {
         };
 
         // Q @ K.T -> (b, num_heads, n, n)
-        let k_t = k.transpose(candle_core::D::Minus2, candle_core::D::Minus1)?.contiguous()?;
+        let k_t = k
+            .transpose(candle_core::D::Minus2, candle_core::D::Minus1)?
+            .contiguous()?;
         let mut logits = q.matmul(&k_t)?;
         if scale != 1.0 {
             logits = logits.affine(scale, 0.0)?;
@@ -211,7 +213,11 @@ impl MultiHeadAttention {
                     mask_vec[row_offset + kj] = -1e9;
                 }
             }
-            Some(Tensor::from_vec(mask_vec, (1, 1, n_patches, n_patches), device)?)
+            Some(Tensor::from_vec(
+                mask_vec,
+                (1, 1, n_patches, n_patches),
+                device,
+            )?)
         } else {
             None
         };

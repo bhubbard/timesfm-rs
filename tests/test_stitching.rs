@@ -30,8 +30,7 @@ fn test_stitch_patches_linear() -> candle_core::Result<()> {
     let p0 = Tensor::new(&[1.0f32, 2.0, 3.0, 4.0, 10.0, 10.0], &device)?;
     let p1 = Tensor::new(&[20.0f32, 20.0, 7.0, 8.0, 9.0, 10.0], &device)?;
 
-    let patch_preds = Tensor::stack(&[&p0, &p1], 0)?
-        .reshape((1, 1, 2, 6, 1))?;
+    let patch_preds = Tensor::stack(&[&p0, &p1], 0)?.reshape((1, 1, 2, 6, 1))?;
 
     let stitched = stitch_patches(&patch_preds, 4)?;
     // output length: 2 * 4 + 2 = 10
@@ -71,7 +70,11 @@ fn test_linear_detrending_slope() -> candle_core::Result<()> {
 
     // Detrended values should have zero or near-zero variance
     let det_var = detrended.sqr()?.mean_all()?.to_scalar::<f32>()?;
-    assert!(det_var < 1e-4, "Detrended variance should be close to 0, got {}", det_var);
+    assert!(
+        det_var < 1e-4,
+        "Detrended variance should be close to 0, got {}",
+        det_var
+    );
 
     Ok(())
 }

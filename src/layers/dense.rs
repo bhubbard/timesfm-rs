@@ -15,11 +15,7 @@ pub struct ResidualBlock {
 }
 
 impl ResidualBlock {
-    pub fn new(
-        in_dims: usize,
-        config: &ResidualBlockConfig,
-        vb: VarBuilder,
-    ) -> CResult<Self> {
+    pub fn new(in_dims: usize, config: &ResidualBlockConfig, vb: VarBuilder) -> CResult<Self> {
         let hidden_layer = if config.use_bias {
             linear(in_dims, config.hidden_dims, vb.pp("hidden_layer"))?
         } else {
@@ -27,9 +23,17 @@ impl ResidualBlock {
         };
 
         let output_layer = if config.use_bias {
-            linear(config.hidden_dims, config.output_dims, vb.pp("output_layer"))?
+            linear(
+                config.hidden_dims,
+                config.output_dims,
+                vb.pp("output_layer"),
+            )?
         } else {
-            linear_no_bias(config.hidden_dims, config.output_dims, vb.pp("output_layer"))?
+            linear_no_bias(
+                config.hidden_dims,
+                config.output_dims,
+                vb.pp("output_layer"),
+            )?
         };
 
         let residual_layer = if config.identity_skip {

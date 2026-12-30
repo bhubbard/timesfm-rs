@@ -90,16 +90,7 @@ fn test_decode_univariate() -> candle_core::Result<()> {
     let target = Tensor::randn(0.0f32, 1.0f32, (b, v, context_len), &device)?;
     let horizon = 32;
 
-    let out = model.decode(
-        &target,
-        horizon,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-    )?;
+    let out = model.decode(&target, horizon, None, None, None, None, None, None)?;
 
     // Output shape: (b, v, horizon, num_quantiles) = (2, 1, 32, 3)
     assert_eq!(out.dims(), &[2, 1, 32, 3]);

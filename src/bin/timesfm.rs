@@ -152,7 +152,11 @@ async fn main() -> Result<()> {
 
             println!("Reading input data from '{:?}'...", input);
             let columns = read_csv(&input)?;
-            println!("Loaded {} series with {} context points", columns.len(), columns[0].len());
+            println!(
+                "Loaded {} series with {} context points",
+                columns.len(),
+                columns[0].len()
+            );
 
             let ctx_slices: Vec<&[f32]> = columns.iter().map(|c| c.as_slice()).collect();
 
@@ -178,7 +182,9 @@ async fn main() -> Result<()> {
             }
             #[cfg(not(feature = "zev"))]
             if guardrails {
-                eprintln!("Warning: --guardrails flag ignored; compile with --features zev to enable");
+                eprintln!(
+                    "Warning: --guardrails flag ignored; compile with --features zev to enable"
+                );
             }
 
             println!("Loading model '{}' on device {:?}...", model, device);
@@ -193,7 +199,8 @@ async fn main() -> Result<()> {
             };
 
             println!("Forecasting horizon = {}...", horizon);
-            let out = forecaster.predict_multivariate(&ctx_slices, horizon, None, None, &options)?;
+            let out =
+                forecaster.predict_multivariate(&ctx_slices, horizon, None, None, &options)?;
 
             println!("Writing predictions to '{:?}'...", output);
             write_forecast_csv(
@@ -207,7 +214,10 @@ async fn main() -> Result<()> {
             // Post-forecast policy decision via zev-rs
             #[cfg(feature = "zev")]
             if let Some(ref policy_path) = policy {
-                println!("\nEvaluating forecast policy from '{:?}' via zev-rs...", policy_path);
+                println!(
+                    "\nEvaluating forecast policy from '{:?}' via zev-rs...",
+                    policy_path
+                );
                 let policy_str = std::fs::read_to_string(policy_path)?;
                 let pol: timesfm::ForecastPolicy = serde_json::from_str(&policy_str)?;
                 let decision = timesfm::evaluate_policy_decision(&out, &pol)?;

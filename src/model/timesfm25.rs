@@ -201,8 +201,10 @@ impl TimesFM2p5Model {
         // Left-pad context to a multiple of patch_length
         let ctx_padding = (p - (context_len % p)) % p;
         if ctx_padding > 0 {
-            let pad_zeros = Tensor::zeros((batch_size, num_variates, ctx_padding), DType::F32, device)?;
-            let pad_ones = Tensor::ones((batch_size, num_variates, ctx_padding), DType::F32, device)?;
+            let pad_zeros =
+                Tensor::zeros((batch_size, num_variates, ctx_padding), DType::F32, device)?;
+            let pad_ones =
+                Tensor::ones((batch_size, num_variates, ctx_padding), DType::F32, device)?;
             target_ctx = Tensor::cat(&[&pad_zeros, &target_ctx], 2)?;
             mask_ctx = Tensor::cat(&[&pad_ones, &mask_ctx], 2)?;
             context_len += ctx_padding;
@@ -224,7 +226,10 @@ impl TimesFM2p5Model {
         let clean_norm_bvnp = is_masked.where_cond(&zeros_bvnp, &norm_bvnp)?;
 
         // Patch-level mask: 1.0 if all points in the patch are masked
-        let patch_mask_bvn = masks_bvnp.min(candle_core::D::Minus1)?.gt(0.5)?.to_dtype(DType::F32)?;
+        let patch_mask_bvn = masks_bvnp
+            .min(candle_core::D::Minus1)?
+            .gt(0.5)?
+            .to_dtype(DType::F32)?;
 
         let bv = batch_size * num_variates;
         let mut cur_patches = clean_norm_bvnp.reshape((bv, num_patches, p))?;
@@ -249,14 +254,16 @@ impl TimesFM2p5Model {
             // If additional autoregressive steps are needed, append normalized median predictions as new patches
             if step + 1 < num_steps {
                 let median_norm = step_logits_norm_3d.i((.., .., median_q_idx))?; // (bv, h_len)
-                // Pad h_len to multiple of p if needed (typically h_len=128 is a multiple of p=32)
+                                                                                  // Pad h_len to multiple of p if needed (typically h_len=128 is a multiple of p=32)
                 let rem = h_len % p;
                 let usable_len = h_len - rem;
                 if usable_len > 0 {
                     let new_patches_count = usable_len / p;
-                    let next_patches = median_norm
-                        .narrow(1, 0, usable_len)?
-                        .reshape((bv, new_patches_count, p))?;
+                    let next_patches = median_norm.narrow(1, 0, usable_len)?.reshape((
+                        bv,
+                        new_patches_count,
+                        p,
+                    ))?;
                     let next_mask = Tensor::zeros((bv, new_patches_count), DType::F32, device)?;
                     cur_patches = Tensor::cat(&[&cur_patches, &next_patches], 1)?;
                     cur_patch_mask = Tensor::cat(&[&cur_patch_mask, &next_mask], 1)?;

@@ -1,7 +1,7 @@
 //! Post-forecast decision layer and pre-flight series sanity guardrails via zev-rs.
 
-use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 use crate::error::{Result, TimesfmError};
 use crate::forecaster::ForecastOutput;
@@ -145,7 +145,11 @@ pub fn check_series_guardrails_with_config(
             variance: 0.0,
             min_val: if min_val.is_finite() { min_val } else { 0.0 },
             max_val: if max_val.is_finite() { max_val } else { 0.0 },
-            mean_val: if valid_points > 0 { mean_acc as f32 } else { 0.0 },
+            mean_val: if valid_points > 0 {
+                mean_acc as f32
+            } else {
+                0.0
+            },
             is_flatline: true,
         });
     }
@@ -289,13 +293,28 @@ pub enum ForecastMetric {
 /// Comparison operator for threshold evaluation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ComparisonOp {
-    #[serde(rename = "gt", alias = ">", alias = "greater_than", alias = "GreaterThan")]
+    #[serde(
+        rename = "gt",
+        alias = ">",
+        alias = "greater_than",
+        alias = "GreaterThan"
+    )]
     GreaterThan,
-    #[serde(rename = "gte", alias = ">=", alias = "greater_than_or_equal", alias = "GreaterThanOrEqual")]
+    #[serde(
+        rename = "gte",
+        alias = ">=",
+        alias = "greater_than_or_equal",
+        alias = "GreaterThanOrEqual"
+    )]
     GreaterThanOrEqual,
     #[serde(rename = "lt", alias = "<", alias = "less_than", alias = "LessThan")]
     LessThan,
-    #[serde(rename = "lte", alias = "<=", alias = "less_than_or_equal", alias = "LessThanOrEqual")]
+    #[serde(
+        rename = "lte",
+        alias = "<=",
+        alias = "less_than_or_equal",
+        alias = "LessThanOrEqual"
+    )]
     LessThanOrEqual,
 }
 
@@ -401,7 +420,11 @@ impl ForecastPolicy {
     /// - `scale_up` if p90 > `p90_threshold` for `consecutive_steps`
     /// - `alert` if volatility (p90 - p10) > `volatility_threshold` for 1 step
     /// - `maintain` otherwise
-    pub fn autoscaling(p90_threshold: f32, consecutive_steps: usize, volatility_threshold: f32) -> Self {
+    pub fn autoscaling(
+        p90_threshold: f32,
+        consecutive_steps: usize,
+        volatility_threshold: f32,
+    ) -> Self {
         Self {
             name: "autoscaling_policy".to_string(),
             instructions: "Determine operational scaling action based on forecast load and volatility.".to_string(),
@@ -439,7 +462,9 @@ impl ForecastPolicy {
     pub fn alerting(p90_threshold: f32, volatility_threshold: f32) -> Self {
         Self {
             name: "alerting_policy".to_string(),
-            instructions: "Determine whether to trigger an alert based on forecasted values and volatility.".to_string(),
+            instructions:
+                "Determine whether to trigger an alert based on forecasted values and volatility."
+                    .to_string(),
             rules: vec![
                 ForecastPolicyRule::new(
                     "high_volatility_rule",
@@ -512,8 +537,16 @@ pub fn extract_quantiles(forecast: &ForecastOutput, variate_idx: usize) -> Extra
         if let Some(v_q) = q_all.get(variate_idx) {
             for (h, q_row) in v_q.iter().enumerate() {
                 let n_q = q_row.len();
-                let p10_val = if n_q > 0 { q_row[0] } else { p50.get(h).copied().unwrap_or(0.0) };
-                let p90_val = if n_q > 0 { q_row[n_q - 1] } else { p50.get(h).copied().unwrap_or(0.0) };
+                let p10_val = if n_q > 0 {
+                    q_row[0]
+                } else {
+                    p50.get(h).copied().unwrap_or(0.0)
+                };
+                let p90_val = if n_q > 0 {
+                    q_row[n_q - 1]
+                } else {
+                    p50.get(h).copied().unwrap_or(0.0)
+                };
                 p10.push(p10_val);
                 p90.push(p90_val);
                 volatility.push((p90_val - p10_val).max(0.0));
@@ -539,17 +572,35 @@ pub fn extract_quantiles(forecast: &ForecastOutput, variate_idx: usize) -> Extra
         let v50 = p50[i];
         let vol = volatility[i];
 
-        if v90 > max_p90 { max_p90 = v90; }
-        if v10 < min_p10 { min_p10 = v10; }
+        if v90 > max_p90 {
+            max_p90 = v90;
+        }
+        if v10 < min_p10 {
+            min_p10 = v10;
+        }
         sum_p50 += v50;
-        if vol > max_volatility { max_volatility = vol; }
+        if vol > max_volatility {
+            max_volatility = vol;
+        }
         sum_volatility += vol;
     }
 
-    let mean_p50 = if horizon > 0 { sum_p50 / horizon as f32 } else { 0.0 };
-    let mean_volatility = if horizon > 0 { sum_volatility / horizon as f32 } else { 0.0 };
-    if !max_p90.is_finite() { max_p90 = 0.0; }
-    if !min_p10.is_finite() { min_p10 = 0.0; }
+    let mean_p50 = if horizon > 0 {
+        sum_p50 / horizon as f32
+    } else {
+        0.0
+    };
+    let mean_volatility = if horizon > 0 {
+        sum_volatility / horizon as f32
+    } else {
+        0.0
+    };
+    if !max_p90.is_finite() {
+        max_p90 = 0.0;
+    }
+    if !min_p10.is_finite() {
+        min_p10 = 0.0;
+    }
 
     ExtractedQuantiles {
         horizon,
@@ -580,7 +631,10 @@ pub fn resolve_policy(schema: &str) -> Result<ForecastPolicy> {
         if let Ok(policy) = serde_json::from_str::<ForecastPolicy>(s) {
             return Ok(policy);
         }
-        Err(TimesfmError::Policy(format!("Failed to parse policy JSON: {}", s)))
+        Err(TimesfmError::Policy(format!(
+            "Failed to parse policy JSON: {}",
+            s
+        )))
     } else {
         let mut policy = ForecastPolicy::autoscaling(100.0, 2, 50.0);
         policy.instructions = s.to_string();
@@ -641,11 +695,9 @@ pub fn evaluate_forecast_policy_for_variate(
 
             let engine = zev::ZevEngine::default();
             let response = engine.evaluate(&req)?;
-            return response
-                .answers
-                .into_values()
-                .next()
-                .ok_or_else(|| TimesfmError::Inference("ZevEngine returned no answers".to_string()));
+            return response.answers.into_values().next().ok_or_else(|| {
+                TimesfmError::Inference("ZevEngine returned no answers".to_string())
+            });
         }
     }
 
@@ -677,7 +729,10 @@ pub fn evaluate_forecast_policy_for_variate(
     action_descriptions
         .entry(policy.default_action.clone())
         .or_insert_with(|| {
-            format!("Maintain baseline operations (action: {}).", policy.default_action)
+            format!(
+                "Maintain baseline operations (action: {}).",
+                policy.default_action
+            )
         });
 
     let options: Vec<zev::types::OptionDef> = action_descriptions
@@ -686,7 +741,9 @@ pub fn evaluate_forecast_policy_for_variate(
         .collect();
 
     // Construct premise context & state
-    let (state_text, primary_rule_name, primary_action) = if let Some(rule) = triggered_rules.first() {
+    let (state_text, primary_rule_name, primary_action) = if let Some(rule) =
+        triggered_rules.first()
+    {
         let text = format!(
             "Forecast Quantile Assessment: Horizon is {} steps. P90 maximum reaches {:.2}, P50 median mean is {:.2}, volatility peak is {:.2}. \
             Condition met: rule '{}' triggered. Recommended action: {}. {} {}",

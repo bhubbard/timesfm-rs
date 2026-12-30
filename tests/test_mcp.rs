@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use serde_json::{json, Value};
+use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use timesfm::mcp::{
@@ -44,8 +44,8 @@ fn test_ping() {
         "method": "ping"
     });
 
-    let resp_str = handle_message(&req.to_string(), &forecaster)
-        .expect("Expected response for ping");
+    let resp_str =
+        handle_message(&req.to_string(), &forecaster).expect("Expected response for ping");
     let resp: Value = serde_json::from_str(&resp_str).unwrap();
 
     assert_eq!(resp["jsonrpc"], "2.0");
@@ -74,37 +74,43 @@ fn test_tools_list() {
         "method": "tools/list"
     });
 
-    let resp_str = handle_message(&req.to_string(), &forecaster)
-        .expect("Expected response for tools/list");
+    let resp_str =
+        handle_message(&req.to_string(), &forecaster).expect("Expected response for tools/list");
     let resp: Value = serde_json::from_str(&resp_str).unwrap();
 
     let tools = resp["result"]["tools"].as_array().expect("tools array");
     assert_eq!(tools.len(), 3);
 
-    let tool_names: Vec<&str> = tools
-        .iter()
-        .map(|t| t["name"].as_str().unwrap())
-        .collect();
+    let tool_names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
 
     assert!(tool_names.contains(&"forecast_univariate"));
     assert!(tool_names.contains(&"forecast_multivariate"));
     assert!(tool_names.contains(&"evaluate_trend"));
 
     // Check forecast_univariate schema
-    let uni = tools.iter().find(|t| t["name"] == "forecast_univariate").unwrap();
+    let uni = tools
+        .iter()
+        .find(|t| t["name"] == "forecast_univariate")
+        .unwrap();
     assert!(uni["inputSchema"]["properties"]["context"].is_object());
     assert!(uni["inputSchema"]["properties"]["horizon"].is_object());
     assert!(uni["inputSchema"]["properties"]["return_quantiles"].is_object());
 
     // Check forecast_multivariate schema
-    let multi = tools.iter().find(|t| t["name"] == "forecast_multivariate").unwrap();
+    let multi = tools
+        .iter()
+        .find(|t| t["name"] == "forecast_multivariate")
+        .unwrap();
     assert!(multi["inputSchema"]["properties"]["contexts"].is_object());
     assert!(multi["inputSchema"]["properties"]["horizon"].is_object());
     assert!(multi["inputSchema"]["properties"]["past_only_covariates"].is_object());
     assert!(multi["inputSchema"]["properties"]["past_future_covariates"].is_object());
 
     // Check evaluate_trend schema
-    let trend = tools.iter().find(|t| t["name"] == "evaluate_trend").unwrap();
+    let trend = tools
+        .iter()
+        .find(|t| t["name"] == "evaluate_trend")
+        .unwrap();
     assert!(trend["inputSchema"]["properties"]["series"].is_object());
 }
 

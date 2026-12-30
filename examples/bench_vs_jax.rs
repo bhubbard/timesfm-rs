@@ -5,9 +5,9 @@
 //! cargo run --release --example bench_vs_jax
 //! ```
 
-use std::time::Instant;
 use candle_core::{DType, Device, Tensor};
 use candle_nn::{VarBuilder, VarMap};
+use std::time::Instant;
 use timesfm::{
     backtest_univariate, crps_from_quantiles, mae, mse, prediction_interval_coverage, rmse,
     util::{apply_linear_detrending, revin},
@@ -99,7 +99,10 @@ fn build_compact_v25_forecaster(device: &Device) -> timesfm::Result<TimesFM2p5Fo
 fn main() -> anyhow::Result<()> {
     let device = Device::Cpu;
     println!("================================================================================");
-    println!("  timesfm-rs Benchmark & Numerical Verification Suite (Device: {:?})", device);
+    println!(
+        "  timesfm-rs Benchmark & Numerical Verification Suite (Device: {:?})",
+        device
+    );
     println!("================================================================================\n");
 
     // 1. Numerical Invariants
@@ -110,7 +113,11 @@ fn main() -> anyhow::Result<()> {
         .collect();
     let x = Tensor::from_vec(values.clone(), (1, 1, n), &device)?;
     let mu = x.mean_keepdim(2)?.squeeze(2)?;
-    let var = x.broadcast_sub(&mu.unsqueeze(2)?)?.sqr()?.mean_keepdim(2)?.squeeze(2)?;
+    let var = x
+        .broadcast_sub(&mu.unsqueeze(2)?)?
+        .sqr()?
+        .mean_keepdim(2)?
+        .squeeze(2)?;
     let sigma = (var + 1e-5)?.sqrt()?;
 
     let norm = revin(&x, &mu, &sigma, false)?;
@@ -120,19 +127,25 @@ fn main() -> anyhow::Result<()> {
     let lin_series: Vec<f32> = (0..n).map(|i| 1_000_000.0 + 3.5 * (i as f32)).collect();
     let ctx_vals = Tensor::from_vec(lin_series, (1, 1, n), &device)?;
     let ctx_masks = Tensor::zeros((1, 1, n), DType::F32, &device)?;
-    let (detrended, slope, _intercept, _cond) = apply_linear_detrending(&ctx_vals, &ctx_masks, 0.5)?;
+    let (detrended, slope, _intercept, _cond) =
+        apply_linear_detrending(&ctx_vals, &ctx_masks, 0.5)?;
     let est_slope = slope.flatten_all()?.to_vec1::<f32>()?[0];
     let expected_slope = 3.5 * (n as f32);
     let slope_err = (est_slope - expected_slope).abs() / expected_slope;
     let det_res_var = detrended.sqr()?.mean_all()?.to_scalar::<f32>()?;
 
     println!("  - ReVIN Max Reconstruction Error : {:.6e}", revin_err);
-    println!("  - High-Offset OLS Slope Rel Err  : {:.6e} (residual var: {:.6e})\n", slope_err, det_res_var);
+    println!(
+        "  - High-Offset OLS Slope Rel Err  : {:.6e} (residual var: {:.6e})\n",
+        slope_err, det_res_var
+    );
 
     // 2. TimesFM 3.0 Decode Throughput
     println!("[2/4] Benchmarking TimesFM 3.0 Decode Pipeline...");
     let forecaster_v3 = build_compact_v3_forecaster(&device)?;
-    let context: Vec<f32> = (0..256).map(|i| (i as f32 * 0.1).sin() * 10.0 + 50.0).collect();
+    let context: Vec<f32> = (0..256)
+        .map(|i| (i as f32 * 0.1).sin() * 10.0 + 50.0)
+        .collect();
     let options = ForecastOptions::default();
 
     for &horizon in &[32usize, 96, 192] {

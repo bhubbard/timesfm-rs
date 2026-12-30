@@ -42,13 +42,17 @@ pub fn update_running_stats(
     let inc_mu_raw = inc_sum.div(&safe_inc_n)?;
     let inc_mu = inc_n_is_zero.where_cond(&zero_bv, &inc_mu_raw)?;
 
-    // inc_var
+    // inc_var (computed on x_masked so masked NaN/Inf values cannot propagate)
     let inc_mu_expanded = inc_mu.unsqueeze(candle_core::D::Minus1)?;
-    let diff = x.broadcast_sub(&inc_mu_expanded)?;
+    let diff = x_masked.broadcast_sub(&inc_mu_expanded)?;
     let diff_sq = diff.sqr()?;
     let diff_sq_masked = is_legit.where_cond(&diff_sq, &x_zeros)?;
-    let inc_var_raw = diff_sq_masked.sum(candle_core::D::Minus1)?.div(&safe_inc_n)?;
-    let inc_var = inc_n_is_zero.where_cond(&zero_bv, &inc_var_raw)?;
+    let inc_var_raw = diff_sq_masked
+        .sum(candle_core::D::Minus1)?
+        .div(&safe_inc_n)?;
+    let inc_var = inc_n_is_zero
+        .where_cond(&zero_bv, &inc_var_raw)?
+        .maximum(0.0)?;
     let inc_sigma = inc_var.sqrt()?;
 
     let new_n = n.add(&inc_n)?;
@@ -71,7 +75,9 @@ pub fn update_running_stats(
 
     let total_var_num = part1.add(&part2)?.add(&part3)?;
     let new_var_raw = total_var_num.div(&safe_new_n)?;
-    let new_var = new_n_is_zero.where_cond(&zero_bv, &new_var_raw)?;
+    let new_var = new_n_is_zero
+        .where_cond(&zero_bv, &new_var_raw)?
+        .maximum(0.0)?;
     let new_sigma = new_var.sqrt()?;
 
     Ok((new_n, new_mu, new_sigma))
@@ -131,9 +137,6 @@ pub fn revin(x: &Tensor, mu: &Tensor, sigma: &Tensor, reverse: bool) -> CResult<
         mu_exp = mu_exp.unsqueeze(candle_core::D::Minus1)?;
         sig_exp = sig_exp.unsqueeze(candle_core::D::Minus1)?;
     }
-
-    
-    
 
     if reverse {
         x.broadcast_mul(&sig_exp)?.broadcast_add(&mu_exp)
@@ -229,7 +232,9 @@ pub fn stitch_patches(patch_preds: &Tensor, patch_len: usize) -> CResult<Tensor>
 
     let w_bcast = w.broadcast_as(prev_overlaps.shape())?;
     let omw_bcast = one_minus_w.broadcast_as(next_overlaps.shape())?;
-    let stitched_overlaps = prev_overlaps.mul(&w_bcast)?.add(&next_overlaps.mul(&omw_bcast)?)?;
+    let stitched_overlaps = prev_overlaps
+        .mul(&w_bcast)?
+        .add(&next_overlaps.mul(&omw_bcast)?)?;
 
     let middles = next_patches.narrow(3, overlap, patch_len - overlap)?;
     let output_chunks = Tensor::cat(&[&stitched_overlaps, &middles], 3)?;
@@ -266,16 +271,22 @@ pub fn apply_linear_detrending(
     let is_valid_f = is_valid.to_dtype(DType::F32)?;
     let zeros = Tensor::zeros_like(ctx_vals)?;
 
-    let n_v = is_valid_f.sum(candle_core::D::Minus1)?.unsqueeze(candle_core::D::Minus1)?;
+    let n_v = is_valid_f
+        .sum(candle_core::D::Minus1)?
+        .unsqueeze(candle_core::D::Minus1)?;
     let safe_nv = make_safe_for_division(&n_v)?;
 
     let t_bcast = t_norm.broadcast_as(ctx_vals.shape())?;
     let t_valid = is_valid.where_cond(&t_bcast, &zeros)?;
-    let sum_t = t_valid.sum(candle_core::D::Minus1)?.unsqueeze(candle_core::D::Minus1)?;
+    let sum_t = t_valid
+        .sum(candle_core::D::Minus1)?
+        .unsqueeze(candle_core::D::Minus1)?;
     let mean_t = sum_t.div(&safe_nv)?;
 
     let y_valid = is_valid.where_cond(ctx_vals, &zeros)?;
-    let sum_y = y_valid.sum(candle_core::D::Minus1)?.unsqueeze(candle_core::D::Minus1)?;
+    let sum_y = y_valid
+        .sum(candle_core::D::Minus1)?
+        .unsqueeze(candle_core::D::Minus1)?;
     let mean_y = sum_y.div(&safe_nv)?;
 
     // Centered OLS for numerical stability on high-offset series
@@ -436,5 +447,27 @@ pub fn invert_input_transform(y: &Tensor, transform: &str) -> CResult<Tensor> {
             is_neg.where_cond(&neg_mag, &mag)
         }
         other => candle_core::bail!("Unsupported input_transform: '{}'", other),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use candle_core::Device;
+
+    #[test]
+    fn test_running_stats_ignores_masked_nonfinite_and_zero_variance() -> CResult<()> {
+        let dev = Device::Cpu;
+        let n = Tensor::zeros((1, 1), DType::F32, &dev)?;
+        let mu = Tensor::zeros((1, 1), DType::F32, &dev)?;
+        let sigma = Tensor::zeros((1, 1), DType::F32, &dev)?;
+        let x = Tensor::from_vec(vec![5.0_f32, f32::NAN, 5.0, f32::INFINITY], (1, 1, 4), &dev)?;
+        let mask = Tensor::from_vec(vec![0.0_f32, 1.0, 0.0, 1.0], (1, 1, 4), &dev)?;
+
+        let (new_n, new_mu, new_sigma) = update_running_stats(&n, &mu, &sigma, &x, &mask)?;
+        assert_eq!(new_n.to_vec2::<f32>()?[0][0], 2.0);
+        assert_eq!(new_mu.to_vec2::<f32>()?[0][0], 5.0);
+        assert_eq!(new_sigma.to_vec2::<f32>()?[0][0], 0.0);
+        Ok(())
     }
 }

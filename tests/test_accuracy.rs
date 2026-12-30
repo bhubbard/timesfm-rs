@@ -15,7 +15,11 @@ fn test_revin_numerical_invariance() -> candle_core::Result<()> {
 
     let x = Tensor::from_vec(values.clone(), (1, 1, 128), &device)?;
     let mu = x.mean_keepdim(2)?.squeeze(2)?;
-    let variance = x.broadcast_sub(&mu.unsqueeze(2)?)?.sqr()?.mean_keepdim(2)?.squeeze(2)?;
+    let variance = x
+        .broadcast_sub(&mu.unsqueeze(2)?)?
+        .sqr()?
+        .mean_keepdim(2)?
+        .squeeze(2)?;
     let sigma = (variance + 1e-5)?.sqrt()?;
 
     let normalized = revin(&x, &mu, &sigma, false)?;
@@ -272,7 +276,9 @@ fn test_nonlinear_input_transform_roundtrip_invariance() -> candle_core::Result<
     use timesfm::util::{apply_input_transform, invert_input_transform};
 
     let device = Device::Cpu;
-    let vals = vec![-1000.0f32, -25.5, -1.0, -1e-4, 0.0, 1e-4, 1.0, 42.75, 5000.0];
+    let vals = vec![
+        -1000.0f32, -25.5, -1.0, -1e-4, 0.0, 1e-4, 1.0, 42.75, 5000.0,
+    ];
     let x = Tensor::from_vec(vals, (1, 1, 9), &device)?;
 
     for transform in ["identity", "arcsinh", "signed_log1p"] {

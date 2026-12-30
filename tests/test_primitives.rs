@@ -14,8 +14,16 @@ fn test_rope_rotation() -> candle_core::Result<()> {
     assert_eq!(rotated.dims(), &[1, 4, 2, 8]);
     // At position 0, angle is 0, so cos=1, sin=0 -> input is unchanged
     let pos0 = rotated.narrow(1, 0, 1)?;
-    let diff = pos0.sub(&x.narrow(1, 0, 1)?)?.abs()?.max_all()?.to_scalar::<f32>()?;
-    assert!(diff < 1e-5, "At position 0, RoPE must be identity, diff = {}", diff);
+    let diff = pos0
+        .sub(&x.narrow(1, 0, 1)?)?
+        .abs()?
+        .max_all()?
+        .to_scalar::<f32>()?;
+    assert!(
+        diff < 1e-5,
+        "At position 0, RoPE must be identity, diff = {}",
+        diff
+    );
     Ok(())
 }
 
@@ -45,7 +53,11 @@ fn test_revin_roundtrip() -> candle_core::Result<()> {
     let denorm = revin(&norm, &mu, &sigma, true)?;
 
     let diff = denorm.sub(&x)?.abs()?.max_all()?.to_scalar::<f32>()?;
-    assert!(diff < 1e-5, "RevIN roundtrip diff must be < 1e-5, got {}", diff);
+    assert!(
+        diff < 1e-5,
+        "RevIN roundtrip diff must be < 1e-5, got {}",
+        diff
+    );
     Ok(())
 }
 
@@ -53,10 +65,8 @@ fn test_revin_roundtrip() -> candle_core::Result<()> {
 fn test_running_stats() -> candle_core::Result<()> {
     let device = Device::Cpu;
     // (b=1, v=1, n=2, p=4)
-    let values = Tensor::new(
-        &[1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0],
-        &device,
-    )?.reshape((1, 1, 2, 4))?;
+    let values = Tensor::new(&[1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], &device)?
+        .reshape((1, 1, 2, 4))?;
     let masks = Tensor::zeros((1, 1, 2, 4), DType::F32, &device)?;
 
     let (n, mu, sigma) = get_running_stats(&values, &masks)?;

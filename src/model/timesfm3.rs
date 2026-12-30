@@ -100,7 +100,9 @@ impl TimesFM3Model {
         let values_fcov_norm = revin(&values_fcov_raw, &running_mean, &running_std, false)?;
 
         let (masks_fcov_raw, _) = get_output_patch_via_roll(&eff_masks, rolls)?;
-        let is_target_for_fcov = patch_is_target.unsqueeze(3)?.broadcast_as(masks_fcov_raw.shape())?;
+        let is_target_for_fcov = patch_is_target
+            .unsqueeze(3)?
+            .broadcast_as(masks_fcov_raw.shape())?;
         let wrap_bcast = wrap_mask.broadcast_as(masks_fcov_raw.shape())?;
 
         let masks_fcov = masks_fcov_raw
@@ -143,18 +145,14 @@ impl TimesFM3Model {
         let neg_clip = Tensor::full(-clip, values.shape(), device)?;
         let values_clamped = values.maximum(&neg_clip)?.minimum(&pos_clip)?;
 
-        let (
-            transformer_input,
-            transformer_patch_mask,
-            (mut revin_mean, mut revin_std),
-            running_n,
-        ) = self.preprocess(
-            &values_clamped,
-            masks,
-            patch_is_target,
-            freeze_after,
-            patch_cpm_mask,
-        )?;
+        let (transformer_input, transformer_patch_mask, (mut revin_mean, mut revin_std), running_n) =
+            self.preprocess(
+                &values_clamped,
+                masks,
+                patch_is_target,
+                freeze_after,
+                patch_cpm_mask,
+            )?;
 
         // Effective patch mask: cumprod along patch axis (dim 2)
         // Keeps horizon patches (which follow valid context) visible
@@ -193,7 +191,10 @@ impl TimesFM3Model {
                     num_quantiles,
                     self.config.value_clip,
                 )?;
-                let cpm_bvn = cpm_mask.unsqueeze(1)?.gt(0.5)?.broadcast_as(revin_mean.shape())?;
+                let cpm_bvn = cpm_mask
+                    .unsqueeze(1)?
+                    .gt(0.5)?
+                    .broadcast_as(revin_mean.shape())?;
                 revin_mean = cpm_bvn.where_cond(&refined_mu, &revin_mean)?;
                 revin_std = cpm_bvn.where_cond(&refined_sigma, &revin_std)?;
             }
@@ -203,7 +204,9 @@ impl TimesFM3Model {
 
         let pos_clip_out = Tensor::full(clip, revin_logits.shape(), device)?;
         let neg_clip_out = Tensor::full(-clip, revin_logits.shape(), device)?;
-        let clipped = revin_logits.maximum(&neg_clip_out)?.minimum(&pos_clip_out)?;
+        let clipped = revin_logits
+            .maximum(&neg_clip_out)?
+            .minimum(&pos_clip_out)?;
 
         // Reshape to (b, v, n_patches, output_patch_len, num_quantiles)
         clipped.reshape((b, v, n_patches, self.config.output_patch_len, num_quantiles))
@@ -248,30 +251,36 @@ impl TimesFM3Model {
         let mut tm_padded = target_mask.cloned();
 
         if ctx_padding > 0 {
-            let pad_zeros_target = Tensor::zeros((batch_size, num_target, ctx_padding), DType::F32, device)?;
+            let pad_zeros_target =
+                Tensor::zeros((batch_size, num_target, ctx_padding), DType::F32, device)?;
             target_padded = Tensor::cat(&[&pad_zeros_target, &target_padded], 2)?;
 
             let pad_ones_m = Tensor::ones((batch_size, ctx_padding), DType::F32, device)?;
             mask_padded = Tensor::cat(&[&pad_ones_m, &mask_padded], 1)?;
 
             if let Some(po) = &po_padded {
-                let po_zeros = Tensor::zeros((batch_size, po.dim(1)?, ctx_padding), DType::F32, device)?;
+                let po_zeros =
+                    Tensor::zeros((batch_size, po.dim(1)?, ctx_padding), DType::F32, device)?;
                 po_padded = Some(Tensor::cat(&[&po_zeros, po], 2)?);
             }
             if let Some(pf) = &pf_padded {
-                let pf_zeros = Tensor::zeros((batch_size, pf.dim(1)?, ctx_padding), DType::F32, device)?;
+                let pf_zeros =
+                    Tensor::zeros((batch_size, pf.dim(1)?, ctx_padding), DType::F32, device)?;
                 pf_padded = Some(Tensor::cat(&[&pf_zeros, pf], 2)?);
             }
             if let Some(tm) = &tm_padded {
-                let tm_ones = Tensor::ones((batch_size, num_target, ctx_padding), DType::F32, device)?;
+                let tm_ones =
+                    Tensor::ones((batch_size, num_target, ctx_padding), DType::F32, device)?;
                 tm_padded = Some(Tensor::cat(&[&tm_ones, tm], 2)?);
             }
             if let Some(pom) = &po_mask_padded {
-                let pom_ones = Tensor::ones((batch_size, pom.dim(1)?, ctx_padding), DType::F32, device)?;
+                let pom_ones =
+                    Tensor::ones((batch_size, pom.dim(1)?, ctx_padding), DType::F32, device)?;
                 po_mask_padded = Some(Tensor::cat(&[&pom_ones, pom], 2)?);
             }
             if let Some(pfm) = &pf_mask_padded {
-                let pfm_ones = Tensor::ones((batch_size, pfm.dim(1)?, ctx_padding), DType::F32, device)?;
+                let pfm_ones =
+                    Tensor::ones((batch_size, pfm.dim(1)?, ctx_padding), DType::F32, device)?;
                 pf_mask_padded = Some(Tensor::cat(&[&pfm_ones, pfm], 2)?);
             }
             context += ctx_padding;
@@ -365,12 +374,16 @@ impl TimesFM3Model {
         ctx_vals = ctx_zero_cond.where_cond(&zeros_ctx, &ctx_vals)?;
 
         // Build horizon inputs
-        let mut all_hor_vals = vec![
-            Tensor::zeros((batch_size, num_target, padded_horizon), DType::F32, device)?,
-        ];
-        let mut all_hor_masks = vec![
-            Tensor::ones((batch_size, num_target, padded_horizon), DType::F32, device)?,
-        ];
+        let mut all_hor_vals = vec![Tensor::zeros(
+            (batch_size, num_target, padded_horizon),
+            DType::F32,
+            device,
+        )?];
+        let mut all_hor_masks = vec![Tensor::ones(
+            (batch_size, num_target, padded_horizon),
+            DType::F32,
+            device,
+        )?];
         if num_past_only > 0 {
             all_hor_vals.push(Tensor::zeros(
                 (batch_size, num_past_only, padded_horizon),
@@ -418,8 +431,10 @@ impl TimesFM3Model {
             pf_future = pf_m_cond.where_cond(&zeros_pf, &pf_future)?;
 
             if hor_padding > 0 {
-                let pad_zeros_pf = Tensor::zeros((batch_size, pf.dim(1)?, hor_padding), DType::F32, device)?;
-                let pad_ones_pfm = Tensor::ones((batch_size, pf.dim(1)?, hor_padding), DType::F32, device)?;
+                let pad_zeros_pf =
+                    Tensor::zeros((batch_size, pf.dim(1)?, hor_padding), DType::F32, device)?;
+                let pad_ones_pfm =
+                    Tensor::ones((batch_size, pf.dim(1)?, hor_padding), DType::F32, device)?;
                 pf_future = Tensor::cat(&[&pf_future, &pad_zeros_pf], 2)?;
                 pf_future_m = Tensor::cat(&[&pf_future_m, &pad_ones_pfm], 2)?;
             }
@@ -441,11 +456,14 @@ impl TimesFM3Model {
         for b_idx in 0..batch_size {
             for v_idx in 0..(num_target + num_past_only) {
                 for p_idx in 0..total_patches {
-                    pit_vec[b_idx * (num_variates * total_patches) + v_idx * total_patches + p_idx] = 1.0;
+                    pit_vec
+                        [b_idx * (num_variates * total_patches) + v_idx * total_patches + p_idx] =
+                        1.0;
                 }
             }
         }
-        let patch_is_target = Tensor::from_vec(pit_vec, (batch_size, num_variates, total_patches), device)?;
+        let patch_is_target =
+            Tensor::from_vec(pit_vec, (batch_size, num_variates, total_patches), device)?;
 
         let values_bvnp = all_vals.reshape((batch_size, num_variates, total_patches, p))?;
         let masks_bvnp = all_masks.reshape((batch_size, num_variates, total_patches, p))?;
@@ -509,11 +527,14 @@ impl TimesFM3Model {
             let c_exp = c_trend.unsqueeze(3)?;
             let trend_forecast = m_exp.broadcast_mul(&t_forecast)?.broadcast_add(&c_exp)?;
 
-            let cond_exp = apply_detrend.unsqueeze(3)?.broadcast_as(trend_forecast.shape())?;
+            let cond_exp = apply_detrend
+                .unsqueeze(3)?
+                .broadcast_as(trend_forecast.shape())?;
             let zero_trend = Tensor::zeros_like(&trend_forecast)?;
             let trend_to_add = cond_exp.where_cond(&trend_forecast, &zero_trend)?;
 
-            horizon_logits = horizon_logits.add(&trend_to_add.broadcast_as(horizon_logits.shape())?)?;
+            horizon_logits =
+                horizon_logits.add(&trend_to_add.broadcast_as(horizon_logits.shape())?)?;
         }
 
         // Return forecast for target variates: (b, num_target, horizon, num_quantiles)

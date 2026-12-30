@@ -165,9 +165,15 @@ fn test_forecaster_symmetric_averaging_quantile_alignment() -> timesfm::Result<(
     let device = Device::Cpu;
     let out_patch_len = forecaster.model.config.output_patch_len;
     let num_q = forecaster.model.config.quantiles.len();
-    let model_dims = forecaster.model.config.transformer_config.transformer.model_dims;
+    let model_dims = forecaster
+        .model
+        .config
+        .transformer_config
+        .transformer
+        .model_dims;
 
-    let zero_w = candle_core::Tensor::zeros((out_patch_len * num_q, model_dims), DType::F32, &device)?;
+    let zero_w =
+        candle_core::Tensor::zeros((out_patch_len * num_q, model_dims), DType::F32, &device)?;
     let mut bias_vec = Vec::with_capacity(out_patch_len * num_q);
     for _ in 0..out_patch_len {
         for q in 0..num_q {
@@ -179,7 +185,9 @@ fn test_forecaster_symmetric_averaging_quantile_alignment() -> timesfm::Result<(
     forecaster.model.config.use_linear_detrending = false;
     forecaster.model.config.use_iterative_cpm_revin = false;
 
-    let context: Vec<f32> = (0..16).map(|i| if i % 2 == 0 { 1.0 } else { -1.0 }).collect();
+    let context: Vec<f32> = (0..16)
+        .map(|i| if i % 2 == 0 { 1.0 } else { -1.0 })
+        .collect();
     let options = ForecastOptions {
         return_quantiles: true,
         use_symmetric_averaging: true,

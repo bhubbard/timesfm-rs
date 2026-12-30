@@ -123,9 +123,7 @@ impl NaiveForecaster {
         };
 
         let forecast = vec![last_val; horizon];
-        let step_sigmas: Vec<f32> = (1..=horizon)
-            .map(|h| sigma * (h as f32).sqrt())
-            .collect();
+        let step_sigmas: Vec<f32> = (1..=horizon).map(|h| sigma * (h as f32).sqrt()).collect();
         (forecast, step_sigmas)
     }
 }
@@ -149,7 +147,9 @@ impl Forecaster for NaiveForecaster {
         return_quantiles: bool,
     ) -> Result<ForecastOutput> {
         if contexts.is_empty() || contexts[0].is_empty() {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
         if horizon == 0 {
             return Err(TimesfmError::Inference("Horizon must be > 0".to_string()));
@@ -267,7 +267,9 @@ impl Forecaster for SeasonalNaiveForecaster {
         return_quantiles: bool,
     ) -> Result<ForecastOutput> {
         if contexts.is_empty() || contexts[0].is_empty() {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
         if horizon == 0 {
             return Err(TimesfmError::Inference("Horizon must be > 0".to_string()));
@@ -366,7 +368,9 @@ impl Forecaster for DriftForecaster {
         return_quantiles: bool,
     ) -> Result<ForecastOutput> {
         if contexts.is_empty() || contexts[0].is_empty() {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
         if horizon == 0 {
             return Err(TimesfmError::Inference("Horizon must be > 0".to_string()));
@@ -492,7 +496,9 @@ impl Forecaster for HoltLinearForecaster {
         return_quantiles: bool,
     ) -> Result<ForecastOutput> {
         if contexts.is_empty() || contexts[0].is_empty() {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
         if horizon == 0 {
             return Err(TimesfmError::Inference("Horizon must be > 0".to_string()));
@@ -617,7 +623,9 @@ impl Forecaster for EnsembleForecaster {
         return_quantiles: bool,
     ) -> Result<ForecastOutput> {
         if contexts.is_empty() || contexts[0].is_empty() {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
         if horizon == 0 {
             return Err(TimesfmError::Inference("Horizon must be > 0".to_string()));

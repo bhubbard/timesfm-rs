@@ -31,8 +31,10 @@ impl MixingTransformer {
     ) -> CResult<Self> {
         let rescale_logits = !config.use_memory_efficient_attention;
 
-        let pre_seq_attn_ln = RMSNorm::new(config.model_dims, 1e-6, Some(vb.pp("pre_seq_attn_ln")))?;
-        let post_seq_attn_ln = RMSNorm::new(config.model_dims, 1e-6, Some(vb.pp("post_seq_attn_ln")))?;
+        let pre_seq_attn_ln =
+            RMSNorm::new(config.model_dims, 1e-6, Some(vb.pp("pre_seq_attn_ln")))?;
+        let post_seq_attn_ln =
+            RMSNorm::new(config.model_dims, 1e-6, Some(vb.pp("post_seq_attn_ln")))?;
 
         let seq_attn = MultiHeadAttention::new_with_options(
             config.num_heads,
@@ -100,11 +102,7 @@ impl MixingTransformer {
         })
     }
 
-    pub fn forward(
-        &self,
-        input_embeddings: &Tensor,
-        patch_mask: &Tensor,
-    ) -> CResult<Tensor> {
+    pub fn forward(&self, input_embeddings: &Tensor, patch_mask: &Tensor) -> CResult<Tensor> {
         let (b, v, n, d) = input_embeddings.dims4()?;
 
         // --- Sequence Attention ---
@@ -112,13 +110,14 @@ impl MixingTransformer {
         let seq_attn_in_flat = seq_attn_in.reshape((b * v, n, d))?;
         let patch_mask_flat = patch_mask.reshape((b * v, n))?;
 
-        let seq_attn_out_flat = self.seq_attn.forward(
-            &seq_attn_in_flat,
-            Some(&patch_mask_flat),
-            None,
-        )?;
+        let seq_attn_out_flat =
+            self.seq_attn
+                .forward(&seq_attn_in_flat, Some(&patch_mask_flat), None)?;
         let seq_attn_out = seq_attn_out_flat.reshape((b, v, n, d))?;
-        let h1 = self.post_seq_attn_ln.forward(&seq_attn_out)?.add(input_embeddings)?;
+        let h1 = self
+            .post_seq_attn_ln
+            .forward(&seq_attn_out)?
+            .add(input_embeddings)?;
 
         // --- Variate Attention ---
         let h2 = if self.use_variate_attention {
@@ -181,11 +180,7 @@ impl StackedMixingTransformer {
         Ok(Self { layers })
     }
 
-    pub fn forward(
-        &self,
-        input_embeddings: &Tensor,
-        patch_mask: &Tensor,
-    ) -> CResult<Tensor> {
+    pub fn forward(&self, input_embeddings: &Tensor, patch_mask: &Tensor) -> CResult<Tensor> {
         let mut out = input_embeddings.clone();
         for layer in &self.layers {
             out = layer.forward(&out, patch_mask)?;

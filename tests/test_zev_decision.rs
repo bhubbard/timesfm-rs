@@ -5,9 +5,9 @@ use candle_nn::VarBuilder;
 use std::time::Instant;
 use timesfm::{
     check_series_guardrails, check_series_guardrails_with_config, evaluate_forecast_policy,
-    evaluate_policy_decision, ComparisonOp, ForecastMetric, ForecastOutput,
-    ForecastPolicy, ForecastPolicyRule, GuardrailConfig, ThresholdRule, TimesFM3Config,
-    TimesFM3Model, TimesFMForecaster,
+    evaluate_policy_decision, ComparisonOp, ForecastMetric, ForecastOutput, ForecastPolicy,
+    ForecastPolicyRule, GuardrailConfig, ThresholdRule, TimesFM3Config, TimesFM3Model,
+    TimesFMForecaster,
 };
 
 #[test]
@@ -37,7 +37,10 @@ fn test_guardrails_flatline_series() {
     let res = check_series_guardrails(&flat_series).expect("Guardrail check should succeed");
 
     assert!(!res.passed, "Flatline series should not pass guardrails");
-    assert!(res.should_abstain, "Flatline series should trigger abstention");
+    assert!(
+        res.should_abstain,
+        "Flatline series should trigger abstention"
+    );
     assert_eq!(
         res.abstention_code.as_deref(),
         Some(timesfm::decide::UNKNOWN),
@@ -59,7 +62,10 @@ fn test_guardrails_high_nan_ratio() {
     let res = check_series_guardrails(&nan_series).expect("Guardrail check should succeed");
     assert!(!res.passed, "High NaN ratio should fail");
     assert!(res.should_abstain);
-    assert_eq!(res.abstention_code.as_deref(), Some(timesfm::decide::UNKNOWN));
+    assert_eq!(
+        res.abstention_code.as_deref(),
+        Some(timesfm::decide::UNKNOWN)
+    );
     assert_eq!(res.nan_count, 60);
     assert!((res.nan_ratio - 0.60).abs() < 1e-4);
     assert!(res.reason.unwrap().contains("High NaN ratio"));
@@ -72,7 +78,10 @@ fn test_guardrails_empty_and_insufficient_points() {
     let res_empty = check_series_guardrails(&empty).expect("Guardrail check should succeed");
     assert!(!res_empty.passed);
     assert!(res_empty.should_abstain);
-    assert_eq!(res_empty.abstention_code.as_deref(), Some(timesfm::decide::UNKNOWN));
+    assert_eq!(
+        res_empty.abstention_code.as_deref(),
+        Some(timesfm::decide::UNKNOWN)
+    );
     assert!(res_empty.reason.unwrap().contains("Empty series"));
 
     // Short series (< 3 points)
@@ -80,8 +89,14 @@ fn test_guardrails_empty_and_insufficient_points() {
     let res_short = check_series_guardrails(&short).expect("Guardrail check should succeed");
     assert!(!res_short.passed);
     assert!(res_short.should_abstain);
-    assert_eq!(res_short.abstention_code.as_deref(), Some(timesfm::decide::UNKNOWN));
-    assert!(res_short.reason.unwrap().contains("Insufficient valid data points"));
+    assert_eq!(
+        res_short.abstention_code.as_deref(),
+        Some(timesfm::decide::UNKNOWN)
+    );
+    assert!(res_short
+        .reason
+        .unwrap()
+        .contains("Insufficient valid data points"));
 }
 
 #[test]
@@ -160,8 +175,8 @@ fn test_policy_autoscaling_scale_up() {
         quantiles: Some(quantiles_3d),
     };
 
-    let answer = evaluate_forecast_policy(&forecast, "scaling")
-        .expect("Policy evaluation should succeed");
+    let answer =
+        evaluate_forecast_policy(&forecast, "scaling").expect("Policy evaluation should succeed");
 
     assert_eq!(answer.question_type, "choice");
     assert_eq!(answer.status, "ok");
@@ -182,23 +197,21 @@ fn test_policy_autoscaling_volatility_alert() {
     // Forecast where median is normal (50.0) but quantiles are extremely wide (volatility p90 - p10 = 120 > 50)
     let horizon = 6;
     let median = vec![50.0f32; horizon];
-    let quantiles_3d = vec![
-        (0..horizon)
-            .map(|_| {
-                vec![
-                    10.0f32, // p10
-                    20.0,    // p20
-                    30.0,    // p30
-                    40.0,    // p40
-                    50.0,    // p50
-                    70.0,    // p60
-                    90.0,    // p70
-                    110.0,   // p80
-                    130.0,   // p90 (volatility = 130 - 10 = 120 > threshold 50)
-                ]
-            })
-            .collect::<Vec<Vec<f32>>>(),
-    ];
+    let quantiles_3d = vec![(0..horizon)
+        .map(|_| {
+            vec![
+                10.0f32, // p10
+                20.0,    // p20
+                30.0,    // p30
+                40.0,    // p40
+                50.0,    // p50
+                70.0,    // p60
+                90.0,    // p70
+                110.0,   // p80
+                130.0,   // p90 (volatility = 130 - 10 = 120 > threshold 50)
+            ]
+        })
+        .collect::<Vec<Vec<f32>>>()];
 
     let forecast = ForecastOutput {
         ts_id: Some("volatile-stock-series".into()),
@@ -210,7 +223,10 @@ fn test_policy_autoscaling_volatility_alert() {
     let decision = evaluate_policy_decision(&forecast, &policy)
         .expect("Policy decision evaluation should succeed");
 
-    assert_eq!(decision.action, "alert", "High volatility should trigger alert");
+    assert_eq!(
+        decision.action, "alert",
+        "High volatility should trigger alert"
+    );
     assert_eq!(
         decision.triggered_rule.as_deref(),
         Some("volatility_alert_rule")
@@ -223,23 +239,21 @@ fn test_policy_maintain_baseline() {
     // Forecast where everything is stable and well below thresholds
     let horizon = 6;
     let median = vec![40.0f32; horizon];
-    let quantiles_3d = vec![
-        (0..horizon)
-            .map(|_| {
-                vec![
-                    35.0f32, // p10
-                    37.0,    // p20
-                    38.0,    // p30
-                    39.0,    // p40
-                    40.0,    // p50
-                    41.0,    // p60
-                    42.0,    // p70
-                    43.0,    // p80
-                    45.0,    // p90 (volatility = 10 < 50, p90 = 45 < 100)
-                ]
-            })
-            .collect::<Vec<Vec<f32>>>(),
-    ];
+    let quantiles_3d = vec![(0..horizon)
+        .map(|_| {
+            vec![
+                35.0f32, // p10
+                37.0,    // p20
+                38.0,    // p30
+                39.0,    // p40
+                40.0,    // p50
+                41.0,    // p60
+                42.0,    // p70
+                43.0,    // p80
+                45.0,    // p90 (volatility = 10 < 50, p90 = 45 < 100)
+            ]
+        })
+        .collect::<Vec<Vec<f32>>>()];
 
     let forecast = ForecastOutput {
         ts_id: Some("stable-workload".into()),
@@ -247,8 +261,8 @@ fn test_policy_maintain_baseline() {
         quantiles: Some(quantiles_3d),
     };
 
-    let answer = evaluate_forecast_policy(&forecast, "scaling")
-        .expect("Policy evaluation should succeed");
+    let answer =
+        evaluate_forecast_policy(&forecast, "scaling").expect("Policy evaluation should succeed");
 
     assert_eq!(
         answer.decision,
@@ -282,13 +296,9 @@ fn test_policy_custom_json_specification() {
 
     let horizon = 5;
     let median = vec![90.0f32; horizon];
-    let quantiles_3d = vec![
-        (0..horizon)
-            .map(|_| {
-                vec![70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 105.0, 110.0]
-            })
-            .collect::<Vec<Vec<f32>>>(),
-    ];
+    let quantiles_3d = vec![(0..horizon)
+        .map(|_| vec![70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 105.0, 110.0])
+        .collect::<Vec<Vec<f32>>>()];
 
     let forecast = ForecastOutput {
         ts_id: Some("traffic-proxy".into()),
@@ -380,5 +390,8 @@ fn test_multivariate_guardrails_and_policy_decisions() {
     assert_eq!(decisions[0].action, "maintain");
     assert_eq!(decisions[0].triggered_rule, None);
     assert_eq!(decisions[1].action, "scale_up");
-    assert_eq!(decisions[1].triggered_rule.as_deref(), Some("scale_up_rule"));
+    assert_eq!(
+        decisions[1].triggered_rule.as_deref(),
+        Some("scale_up_rule")
+    );
 }

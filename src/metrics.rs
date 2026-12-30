@@ -105,12 +105,7 @@ pub fn wape(actual: &[f32], predicted: &[f32]) -> Result<f32> {
 
 /// Computes Mean Absolute Scaled Error (MASE) relative to an in-sample seasonal naive baseline
 /// with period `seasonality` (default `1` for non-seasonal random-walk baseline).
-pub fn mase(
-    actual: &[f32],
-    predicted: &[f32],
-    context: &[f32],
-    seasonality: usize,
-) -> Result<f32> {
+pub fn mase(actual: &[f32], predicted: &[f32], context: &[f32], seasonality: usize) -> Result<f32> {
     let s = seasonality.max(1);
     if context.len() <= s {
         return Err(TimesfmError::Shape(format!(
@@ -555,9 +550,7 @@ pub fn apply_conformal_calibration(
                     q_row[n_q - 1] += margin;
                     // Ensure monotonicity is preserved if margin < 0
                     if margin < 0.0 {
-                        q_row.sort_by(|a, b| {
-                            a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)
-                        });
+                        q_row.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
                     }
                 }
             }
@@ -609,10 +602,7 @@ pub fn detect_quantile_anomalies(
     })?;
     let n = validate_pair(actual, median)?;
 
-    let v_quantiles = output
-        .quantiles
-        .as_ref()
-        .and_then(|qs| qs.get(variate_idx));
+    let v_quantiles = output.quantiles.as_ref().and_then(|qs| qs.get(variate_idx));
 
     let mut anomalies = Vec::new();
     let mut max_robust_z = 0.0f32;

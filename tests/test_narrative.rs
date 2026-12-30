@@ -82,7 +82,9 @@ fn test_summary_metric_calculations_with_quantiles() -> timesfm::Result<()> {
         quantiles: Some(vec![vec![
             vec![95.0, 96.0, 97.0, 98.0, 100.0, 102.0, 103.0, 104.0, 105.0], // step 0: spread = 10
             vec![98.0, 100.0, 102.0, 104.0, 105.0, 107.0, 108.0, 110.0, 112.0], // step 1: spread = 14
-            vec![100.0, 102.0, 105.0, 108.0, 110.0, 113.0, 115.0, 118.0, 122.0], // step 2: spread = 22
+            vec![
+                100.0, 102.0, 105.0, 108.0, 110.0, 113.0, 115.0, 118.0, 122.0,
+            ], // step 2: spread = 22
             vec![90.0, 95.0, 100.0, 110.0, 120.0, 125.0, 130.0, 135.0, 140.0], // step 3: spread = 50
         ]]),
     };
@@ -142,9 +144,15 @@ fn test_prompt_construction() -> timesfm::Result<()> {
         ts_id: Some("server-load".to_string()),
         forecast: vec![vec![200.0, 220.0, 250.0]],
         quantiles: Some(vec![vec![
-            vec![190.0, 195.0, 198.0, 199.0, 200.0, 202.0, 205.0, 208.0, 210.0],
-            vec![205.0, 210.0, 215.0, 218.0, 220.0, 225.0, 230.0, 235.0, 240.0],
-            vec![220.0, 230.0, 240.0, 245.0, 250.0, 260.0, 270.0, 280.0, 300.0],
+            vec![
+                190.0, 195.0, 198.0, 199.0, 200.0, 202.0, 205.0, 208.0, 210.0,
+            ],
+            vec![
+                205.0, 210.0, 215.0, 218.0, 220.0, 225.0, 230.0, 235.0, 240.0,
+            ],
+            vec![
+                220.0, 230.0, 240.0, 245.0, 250.0, 260.0, 270.0, 280.0, 300.0,
+            ],
         ]]),
     };
 
@@ -250,7 +258,9 @@ fn test_narrative_generation_fallback_synthesis() -> timesfm::Result<()> {
     assert!(!narrative.summary.is_empty());
     assert!(narrative.summary.contains("+30.00%"));
     assert!(narrative.trend_description.contains("Upward trend"));
-    assert!(narrative.volatility_analysis.contains("p90-p10 spread of 105.00"));
+    assert!(narrative
+        .volatility_analysis
+        .contains("p90-p10 spread of 105.00"));
     assert!(!narrative.risk_alerts.is_empty());
 
     Ok(())
@@ -283,7 +293,8 @@ fn test_forecaster_explain_with_apfel() -> timesfm::Result<()> {
     let options = ForecastOptions::default();
 
     let output = forecaster.predict_univariate(&context, horizon, &options)?;
-    let narrative = forecaster.explain_with_apfel(&output, Some("Focus on operational stability"))?;
+    let narrative =
+        forecaster.explain_with_apfel(&output, Some("Focus on operational stability"))?;
 
     assert!(!narrative.summary.is_empty());
     assert!(!narrative.trend_description.is_empty());
@@ -309,12 +320,18 @@ fn test_multivariate_summary_stats_and_narratives() -> timesfm::Result<()> {
             vec![
                 vec![95.0, 96.0, 97.0, 98.0, 100.0, 102.0, 103.0, 104.0, 105.0],
                 vec![98.0, 100.0, 102.0, 103.0, 105.0, 107.0, 108.0, 110.0, 112.0],
-                vec![100.0, 102.0, 104.0, 106.0, 110.0, 114.0, 116.0, 118.0, 120.0], // spread = 20
+                vec![
+                    100.0, 102.0, 104.0, 106.0, 110.0, 114.0, 116.0, 118.0, 120.0,
+                ], // spread = 20
             ],
             vec![
-                vec![180.0, 185.0, 190.0, 195.0, 200.0, 205.0, 210.0, 215.0, 220.0],
-                vec![130.0, 140.0, 145.0, 150.0, 160.0, 170.0, 175.0, 180.0, 190.0], // spread = 60
-                vec![80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0],   // spread = 80
+                vec![
+                    180.0, 185.0, 190.0, 195.0, 200.0, 205.0, 210.0, 215.0, 220.0,
+                ],
+                vec![
+                    130.0, 140.0, 145.0, 150.0, 160.0, 170.0, 175.0, 180.0, 190.0,
+                ], // spread = 60
+                vec![80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0], // spread = 80
             ],
         ]),
     };

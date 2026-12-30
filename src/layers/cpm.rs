@@ -1,5 +1,5 @@
-use candle_core::{DType, IndexOp, Result as CResult, Tensor};
 use crate::util::{revin, update_running_stats};
+use candle_core::{DType, IndexOp, Result as CResult, Tensor};
 
 /// Refines RevIN statistics at CPM-masked patches via iterative estimation.
 ///
@@ -91,17 +91,15 @@ pub fn cpm_iterative_revin_refine(
         let step_predicted_values = revin(&current_step_logits, &out_mu, &out_sigma, true)?;
         let clip_val = Tensor::full(value_clip as f32, step_predicted_values.shape(), device)?;
         let neg_clip_val = Tensor::full(-value_clip as f32, step_predicted_values.shape(), device)?;
-        let clamped = step_predicted_values.maximum(&neg_clip_val)?.minimum(&clip_val)?;
+        let clamped = step_predicted_values
+            .maximum(&neg_clip_val)?
+            .minimum(&clip_val)?;
 
         // Update block offset and anchor predicted values
         if b == 1 {
             let is_cpm_b = cpm_mask_host[0][i] > 0.5;
             let cur_bo = block_offset[0];
-            let new_bo = if is_cpm_b {
-                (cur_bo + 1) % rolls
-            } else {
-                0
-            };
+            let new_bo = if is_cpm_b { (cur_bo + 1) % rolls } else { 0 };
             block_offset[0] = new_bo;
             if new_bo == 0 {
                 anchor_predicted_values = clamped;
@@ -111,11 +109,7 @@ pub fn cpm_iterative_revin_refine(
             for batch_idx in 0..b {
                 let is_cpm_b = cpm_mask_host[batch_idx][i] > 0.5;
                 let cur_bo = block_offset[batch_idx];
-                let new_bo = if is_cpm_b {
-                    (cur_bo + 1) % rolls
-                } else {
-                    0
-                };
+                let new_bo = if is_cpm_b { (cur_bo + 1) % rolls } else { 0 };
                 block_offset[batch_idx] = new_bo;
 
                 let should_update = new_bo == 0;
@@ -127,7 +121,8 @@ pub fn cpm_iterative_revin_refine(
                     new_anchor_slices.push(old_anchor_b.unsqueeze(0)?);
                 }
             }
-            anchor_predicted_values = Tensor::cat(&new_anchor_slices.iter().collect::<Vec<_>>(), 0)?;
+            anchor_predicted_values =
+                Tensor::cat(&new_anchor_slices.iter().collect::<Vec<_>>(), 0)?;
         }
 
         carry_n = out_n;

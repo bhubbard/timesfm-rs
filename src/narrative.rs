@@ -63,7 +63,11 @@ pub fn compute_summary_stats_for_variate(
         ((final_median - starting_value) / starting_value) * 100.0
     } else if final_median.abs() > 1e-6 {
         // If starting from ~0 and moving to non-zero, indicate 100% or drift direction
-        if final_median > 0.0 { 100.0 } else { -100.0 }
+        if final_median > 0.0 {
+            100.0
+        } else {
+            -100.0
+        }
     } else {
         0.0
     };
@@ -247,15 +251,13 @@ pub fn build_narrative_prompt(
 
 /// Parses the LLM engine output into a `ForecastNarrative`, with fallback synthesis
 /// if the response is non-JSON or freeform text.
-pub fn parse_narrative_response(
-    content: &str,
-    stats: &ForecastSummaryStats,
-) -> ForecastNarrative {
+pub fn parse_narrative_response(content: &str, stats: &ForecastSummaryStats) -> ForecastNarrative {
     let trimmed = content.trim();
 
     let finalize = |mut n: ForecastNarrative| {
         if n.risk_alerts.is_empty() {
-            n.risk_alerts.push("No significant drift or volatility anomalies detected.".to_string());
+            n.risk_alerts
+                .push("No significant drift or volatility anomalies detected.".to_string());
         }
         n
     };
@@ -297,10 +299,7 @@ pub fn parse_narrative_response(
 
 /// Fallback synthesis that builds a well-structured `ForecastNarrative` from statistics
 /// and any available engine text.
-fn synthesize_narrative_from_stats(
-    text: &str,
-    stats: &ForecastSummaryStats,
-) -> ForecastNarrative {
+fn synthesize_narrative_from_stats(text: &str, stats: &ForecastSummaryStats) -> ForecastNarrative {
     let summary = if !text.is_empty() && !text.contains("mock backend engine") {
         text.lines()
             .find(|l| !l.trim().is_empty())
@@ -411,7 +410,10 @@ pub fn generate_variate_narrative_with_engine(
         Ok(resp) => Ok(parse_narrative_response(&resp.content, &stats)),
         Err(err) => {
             // If the model engine is unavailable or errors, fallback to synthesis
-            tracing::warn!("apfel engine generation error, using fallback narrative: {}", err);
+            tracing::warn!(
+                "apfel engine generation error, using fallback narrative: {}",
+                err
+            );
             Ok(synthesize_narrative_from_stats("", &stats))
         }
     }
@@ -455,7 +457,11 @@ pub fn generate_multivariate_forecast_narrative(
     prompt_instruction: Option<&str>,
 ) -> Result<Vec<ForecastNarrative>> {
     let engine = default_engine();
-    generate_multivariate_forecast_narrative_with_engine(forecast, prompt_instruction, engine.as_ref())
+    generate_multivariate_forecast_narrative_with_engine(
+        forecast,
+        prompt_instruction,
+        engine.as_ref(),
+    )
 }
 
 #[cfg(feature = "narrative")]

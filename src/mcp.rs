@@ -1,6 +1,6 @@
-use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 
 use crate::error::{Result, TimesfmError};
@@ -126,10 +126,14 @@ impl Forecaster for MockForecaster {
         return_quantiles: bool,
     ) -> Result<ForecastOutput> {
         if context.is_empty() {
-            return Err(TimesfmError::Inference("Context cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Context cannot be empty".to_string(),
+            ));
         }
         if horizon == 0 {
-            return Err(TimesfmError::Inference("Horizon must be greater than 0".to_string()));
+            return Err(TimesfmError::Inference(
+                "Horizon must be greater than 0".to_string(),
+            ));
         }
         let last_val = *context.last().unwrap_or(&0.0);
         let forecast = vec![vec![last_val; horizon]];
@@ -163,10 +167,14 @@ impl Forecaster for MockForecaster {
         return_quantiles: bool,
     ) -> Result<ForecastOutput> {
         if contexts.is_empty() {
-            return Err(TimesfmError::Inference("Contexts cannot be empty".to_string()));
+            return Err(TimesfmError::Inference(
+                "Contexts cannot be empty".to_string(),
+            ));
         }
         if horizon == 0 {
-            return Err(TimesfmError::Inference("Horizon must be greater than 0".to_string()));
+            return Err(TimesfmError::Inference(
+                "Horizon must be greater than 0".to_string(),
+            ));
         }
         let mut all_forecasts = Vec::with_capacity(contexts.len());
         let mut all_quantiles = if return_quantiles {
@@ -206,13 +214,13 @@ impl Forecaster for MockForecaster {
 
 /// Creates a small synthetic TimesFMForecaster in-memory for testing purposes.
 pub fn create_test_forecaster() -> Result<TimesFMForecaster> {
-    use candle_core::{DType, Device};
-    use candle_nn::{VarBuilder, VarMap};
     use crate::config::{
         Activation, NormType, ResidualBlockConfig, StackedTransformersConfig, TimesFM3Config,
         TransformerConfig,
     };
     use crate::model::TimesFM3Model;
+    use candle_core::{DType, Device};
+    use candle_nn::{VarBuilder, VarMap};
 
     let device = Device::Cpu;
     let resblock_config = ResidualBlockConfig {
@@ -478,10 +486,7 @@ pub fn evaluate_trend(series: &[f32]) -> std::result::Result<TrendEvaluationResu
 
 /// Handles a single incoming JSON-RPC 2.0 MCP message and optionally produces a response string.
 /// Notifications (requests without an `id`) do not produce a response and return `None`.
-pub fn handle_message<F: Forecaster + ?Sized>(
-    msg_str: &str,
-    forecaster: &F,
-) -> Option<String> {
+pub fn handle_message<F: Forecaster + ?Sized>(msg_str: &str, forecaster: &F) -> Option<String> {
     let raw_val: Value = match serde_json::from_str(msg_str) {
         Ok(v) => v,
         Err(_) => {
@@ -765,9 +770,13 @@ fn call_forecast_univariate<F: Forecaster + ?Sized>(
     match forecaster.forecast_univariate(&args.context, args.horizon, args.return_quantiles) {
         Ok(out) => {
             let point_forecast = out.forecast.into_iter().next().unwrap_or_default();
-            let quantiles = out
-                .quantiles
-                .and_then(|mut q| if !q.is_empty() { Some(q.remove(0)) } else { None });
+            let quantiles = out.quantiles.and_then(|mut q| {
+                if !q.is_empty() {
+                    Some(q.remove(0))
+                } else {
+                    None
+                }
+            });
             let result_struct = UnivariateForecastResult {
                 point_forecast,
                 quantiles,
@@ -972,11 +981,7 @@ pub async fn run_mcp_server_with_forecaster<F: Forecaster + ?Sized + 'static>(
 }
 
 /// Runs the MCP server loop over arbitrary async reader and writer.
-pub async fn run_mcp_server_io<F, R, W>(
-    forecaster: Arc<F>,
-    reader: R,
-    mut writer: W,
-) -> Result<()>
+pub async fn run_mcp_server_io<F, R, W>(forecaster: Arc<F>, reader: R, mut writer: W) -> Result<()>
 where
     F: Forecaster + ?Sized,
     R: AsyncRead + Unpin,
@@ -993,10 +998,7 @@ where
                 .write_all(resp_str.as_bytes())
                 .await
                 .map_err(TimesfmError::Io)?;
-            writer
-                .write_all(b"\n")
-                .await
-                .map_err(TimesfmError::Io)?;
+            writer.write_all(b"\n").await.map_err(TimesfmError::Io)?;
             writer.flush().await.map_err(TimesfmError::Io)?;
         }
     }
